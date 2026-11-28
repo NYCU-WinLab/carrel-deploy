@@ -1,23 +1,23 @@
 name: carrel deploy
-description: Deploy a build to a carrel app or function and wait until it serves.
+description: Deploy a build to a carrel app or service and wait until it serves.
 branding:
   icon: upload-cloud
   color: blue
 inputs:
   tenant:
-    description: carrel tenant that owns the app or function (your username or a project).
+    description: carrel tenant that owns the app or service (your username or a project).
     required: true
   app:
-    description: App name given to app_link. Give app or function.
+    description: App name given to app_link. Give app or service.
     required: false
   artifact:
     description: For an app, path to a .tar.gz with exactly what the start command runs.
     required: false
-  function:
-    description: Function name given to function_link. Give app or function.
+  service:
+    description: Service name given to service_link. Give app or service.
     required: false
   image:
-    description: For a function, the pushed image named by its digest, such as ghcr.io/owner/app@sha256:...
+    description: For a service, the pushed image named by its digest, such as ghcr.io/owner/app@sha256:...
     required: false
   url:
     description: carrel origin.
@@ -26,7 +26,7 @@ inputs:
     description: Seconds to wait for the deploy to go live or fail.
     default: "300"
   close-preview:
-    description: For a function with previews, remove the closed pull request's preview instead of deploying. Needs no image.
+    description: For a service with previews, remove the closed pull request's preview instead of deploying. Needs no image.
     default: "false"
   github-token:
     description: Token that comments the preview URL on the pull request. Needs pull-requests write.
@@ -36,10 +36,10 @@ outputs:
     description: App release id.
     value: ${{ steps.deploy.outputs.release }}
   version:
-    description: Function version.
+    description: Service version.
     value: ${{ steps.deploy.outputs.version }}
   preview-url:
-    description: URL of the pull request's preview, when the function has previews.
+    description: URL of the pull request's preview, when the service has previews.
     value: ${{ steps.deploy.outputs.preview-url }}
 runs:
   using: composite
@@ -50,7 +50,7 @@ runs:
         TENANT: ${{ inputs.tenant }}
         APP: ${{ inputs.app }}
         ARTIFACT: ${{ inputs.artifact }}
-        FUNCTION: ${{ inputs.function }}
+        SERVICE: ${{ inputs.service }}
         IMAGE: ${{ inputs.image }}
         URL: ${{ inputs.url }}
         TIMEOUT: ${{ inputs.timeout }}
@@ -64,8 +64,8 @@ runs:
           echo "::error::Add 'permissions: id-token: write' to the workflow."
           exit 1
         fi
-        if [ -n "$APP" ] && [ -n "$FUNCTION" ]; then
-          echo "::error::Give app or function, not both."
+        if [ -n "$APP" ] && [ -n "$SERVICE" ]; then
+          echo "::error::Give app or service, not both."
           exit 1
         fi
         URL=${URL%/}
@@ -90,9 +90,9 @@ runs:
         comment_preview() {
           [ -n "$PR" ] && [ -n "$GH_TOKEN" ] || return 0
           api="${GITHUB_API_URL:-https://api.github.com}/repos/$REPO/issues"
-          # One comment per function: two functions of one repository keep their own.
-          marker="<!-- carrel-preview $TENANT/$FUNCTION -->"
-          text=$(printf '%s\nPreview of %s: %s\n\nUpdated for %s.' "$marker" "$FUNCTION" "$1" "$GITHUB_SHA")
+          # One comment per service: two services of one repository keep their own.
+          marker="<!-- carrel-preview $TENANT/$SERVICE -->"
+          text=$(printf '%s\nPreview of %s: %s\n\nUpdated for %s.' "$marker" "$SERVICE" "$1" "$GITHUB_SHA")
           existing=$(curl -fsS -H "Authorization: Bearer $GH_TOKEN" "$api/$PR/comments?per_page=100" |
             jq -r --arg m "$marker" '[.[] | select(.body | startswith($m))][0].id // empty') || return 1
           if [ -n "$existing" ]; then
@@ -106,24 +106,24 @@ runs:
         echo "::add-mask::$oidc"
         minted=$SECONDS
         if [ "$CLOSE" = true ]; then
-          [ -n "$FUNCTION" ] || { echo "::error::close-preview needs function."; exit 1; }
+          [ -n "$SERVICE" ] || { echo "::error::close-preview needs service."; exit 1; }
           [ -n "$PR" ] || { echo "::error::close-preview runs on a pull_request event."; exit 1; }
           response=$(curl -sS -X DELETE -w '\n%{http_code}' -H "Authorization: Bearer $oidc" \
-            -H "Content-Type: application/json" --data "$(jq -cn --argjson pr "$PR" '{pr: $pr}')" "$URL/functions/v1/deploy/$TENANT/$FUNCTION/preview")
+            -H "Content-Type: application/json" --data "$(jq -cn --argjson pr "$PR" '{pr: $pr}')" "$URL/services/v1/deploy/$TENANT/$SERVICE/preview")
           check "Removing the preview"
           echo "Removed: $(jq -r '.removed | if length == 0 then "nothing" else join(", ") end' <<<"$body")"
           exit 0
         fi
-        if [ -n "$FUNCTION" ]; then
+        if [ -n "$SERVICE" ]; then
           [[ "$IMAGE" == *@sha256:* ]] || { echo "::error::image must be named by its digest, such as ghcr.io/owner/app@sha256:<digest> from docker/build-push-action."; exit 1; }
-          base="$URL/functions/v1/deploy/$TENANT/$FUNCTION"
-          echo "Deploying $IMAGE to $TENANT/$FUNCTION"
+          base="$URL/services/v1/deploy/$TENANT/$SERVICE"
+          echo "Deploying $IMAGE to $TENANT/$SERVICE"
           response=$(curl -sS -X POST -w '\n%{http_code}' -H "Authorization: Bearer $oidc" \
             -H "Content-Type: application/json" --data "$(jq -cn --arg image "$IMAGE" '{image: $image}')" "$base")
           check Deploy
           id=$(jq -r .version.version <<<"$body")
           echo "version=$id" >>"$GITHUB_OUTPUT"
-          echo "Version $id is building on the function host"
+          echo "Version $id is building on the service host"
           status_url="$base/$id"
           preview=$(jq -r '.preview.url // empty' <<<"$body")
           if [ -n "$preview" ]; then
@@ -132,7 +132,7 @@ runs:
             comment_preview "$preview" || echo "::warning::Could not comment the preview URL; give the workflow pull-requests: write."
           fi
         else
-          [ -n "$APP" ] || { echo "::error::Give app or function."; exit 1; }
+          [ -n "$APP" ] || { echo "::error::Give app or service."; exit 1; }
           [ -f "$ARTIFACT" ] || { echo "::error::Artifact $ARTIFACT not found."; exit 1; }
           base="$URL/apps/v1/$TENANT/$APP/releases"
           size=$(stat -c %s "$ARTIFACT")
@@ -158,10 +158,10 @@ runs:
             minted=$SECONDS
           fi
           status=$(curl -fsS -H "Authorization: Bearer $oidc" "$status_url")
-          if [ -n "$FUNCTION" ]; then
+          if [ -n "$SERVICE" ]; then
             state=$(jq -r .version.state <<<"$status")
             agent=$(jq -r .version.host <<<"$status")
-            who="the function host"
+            who="the service host"
           else
             state=$(jq -r .release.state <<<"$status")
             agent=$(jq -r .release.agent <<<"$status")
@@ -177,7 +177,7 @@ runs:
             exit 0
             ;;
           failed)
-            if [ -n "$FUNCTION" ]; then
+            if [ -n "$SERVICE" ]; then
               echo "::error::Version $id failed: $(jq -r '.version.error // "unknown"' <<<"$status")"
             else
               echo "::error::Release $id failed: $(jq -r '.release.error // "unknown"' <<<"$status")"
@@ -187,7 +187,7 @@ runs:
             ;;
           esac
           if [ "$agent" != connected ] && [ -z "$warned" ]; then
-            if [ -n "$FUNCTION" ]; then
+            if [ -n "$SERVICE" ]; then
               echo "::warning::$who is $agent; the version builds when it reconnects."
             else
               echo "::warning::$who is $agent; run the install line from app_link."
