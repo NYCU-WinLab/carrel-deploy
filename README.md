@@ -2,7 +2,7 @@
 
 > Deploy a GitHub repository to a carrel machine or service on every push.
 
-This action uploads a built artifact to a [carrel](https://github.com/NYCU-WinLab/carrel) app and
+This action uploads a built artifact to a [carrel](https://github.com/zyx-tw/carrel) app and
 waits until the machine serves it. The run fails when the machine reports a failed deploy.
 
 The action signs in with a GitHub OIDC token. The repository stores no carrel secret.
