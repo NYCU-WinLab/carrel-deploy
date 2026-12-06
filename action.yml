@@ -8,13 +8,13 @@ inputs:
     description: carrel tenant that owns the app or service (your username or a project).
     required: true
   app:
-    description: App name given to app_link. Give app or service.
+    description: App name given to app_create. Give app or service.
     required: false
   artifact:
     description: For an app, path to a .tar.gz with exactly what the start command runs.
     required: false
   service:
-    description: Service name given to service_link. Give app or service.
+    description: Service name given to service_update. Give app or service.
     required: false
   image:
     description: For a service, the pushed image named by its digest, such as ghcr.io/owner/app@sha256:...
@@ -190,7 +190,7 @@ runs:
             if [ -n "$SERVICE" ]; then
               echo "::warning::$who is $agent; the version builds when it reconnects."
             else
-              echo "::warning::$who is $agent; run the install line from app_link."
+              echo "::warning::$who is $agent; run the install line from app_create."
             fi
             warned=1
           fi
