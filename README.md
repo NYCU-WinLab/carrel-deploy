@@ -9,7 +9,7 @@ The action signs in with a GitHub OIDC token. The repository stores no carrel se
 
 ## Usage
 
-1. Ask your agent to link the repository. It calls the carrel MCP tool `app_link`.
+1. Ask your agent to link the repository. It calls the carrel MCP tool `app_create`.
 2. Run the returned install line on the machine over SSH.
 3. Commit the returned workflow to `.github/workflows/carrel.yml`.
 
@@ -41,7 +41,7 @@ jobs:
 
 ## Services
 
-A carrel service deploys an image instead of an artifact. Ask your agent to call `service_link`
+A carrel service deploys an image instead of an artifact. Ask your agent to call `service_update` with `link`
 after the first `service_deploy`, then commit the returned workflow. It builds the image, pushes
 it to ghcr.io and sends its digest:
 
@@ -62,11 +62,11 @@ it to ghcr.io and sends its digest:
 
 The new version keeps the service's settings and environment. The run fails when the build
 fails. A ghcr.io package is private by default: make it public, or give the service credentials
-with `service_registry`.
+with `service_update` and `registry`.
 
 ## Pull request previews
 
-Call `service_link` with `previews: true`, and commit the workflow it returns. Each pull request
+Call `service_update` with `link` and `previews: true`, and commit the workflow it returns. Each pull request
 from the repository itself then deploys to its own service, `pr-<number>-<service>`, at
 `https://pr-<number>-<service>.<tenant>.winlab.tw`:
 
@@ -84,9 +84,9 @@ linked branch once before the first preview.
 | Input | Required | Default | Meaning |
 |---|---|---|---|
 | `tenant` | yes | | carrel tenant that owns the app or service |
-| `app` | for an app | | app name given to `app_link` |
+| `app` | for an app | | app name given to `app_create` |
 | `artifact` | for an app | | `.tar.gz` with what the start command runs, at most 500 MB |
-| `service` | for a service | | service name given to `service_link` |
+| `service` | for a service | | service name given to `service_update` |
 | `image` | for a service | | the pushed image named by its digest |
 | `url` | no | `https://carrel.winlab.tw` | carrel origin |
 | `timeout` | no | `300` | seconds to wait for `live` or `failed` |
