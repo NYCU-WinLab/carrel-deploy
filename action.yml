@@ -14,7 +14,7 @@ inputs:
     description: For an app, path to a .tar.gz with exactly what the start command runs.
     required: false
   service:
-    description: Service name given to service_update. Give app or service.
+    description: Name of the app that sleeps when idle, given to app_create with image. Give app or service.
     required: false
   image:
     description: For a service, the pushed image named by its digest, such as ghcr.io/owner/app@sha256:...
